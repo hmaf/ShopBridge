@@ -1,8 +1,8 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using ShopBridge.Application.Abstractions.Logging;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Application.Features.Products.Commands.CreateProduct;
+using ShopBridge.Application.Features.Products.Commands.DeleteProduct;
 using ShopBridge.Application.Features.Products.Commands.UpdateProduct;
 using ShopBridge.Application.Features.Products.DTOs;
 using ShopBridge.Application.Features.Products.Queries.GetProductById;
@@ -20,41 +20,39 @@ public class ProductController : BaseController
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
-        => Ok(await _sender.Send(new GetProductsQuery(), cancellationToken));
+    public async Task<ApiResponse<List<ProductDto>>> GetAll(
+        CancellationToken cancellationToken)
+        => await _sender.Send(new GetProductsQuery(), cancellationToken);
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
-    {
-        var result = await _sender.Send(
-            new GetProductByIdQuery(id),
-            cancellationToken);
-
-        return Ok(result);
-    }
+    public async Task<ApiResponse<ProductDto?>> GetById(
+        Guid id, 
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+               new GetProductByIdQuery(id),
+               cancellationToken);
 
     [HttpPost]
-    public async Task<IActionResult> Create(CreateProductCommand command, 
+    public async Task<ApiResponse<Guid>> Create(
+        CreateProductCommand command, 
         CancellationToken cancellationToken)
-    {
-        var result = await _sender.Send(command, cancellationToken);
-
-        return CreatedAtAction(
-            nameof(GetById), 
-            new { id = result.Data },
-            result);
-    }
+        => await _sender.Send(command, cancellationToken);
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(
-    Guid id,
-    [FromBody] UpdateProductCommand command,
-    CancellationToken cancellationToken)
-    {
-        var result = await _sender.Send(
-            command with { id = id },
-            cancellationToken);
+    public async Task<ApiResponse<Guid>> Update(
+        Guid id,
+        [FromBody] UpdateProductCommand command,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+               command with { id = id },
+               cancellationToken);
 
-        return Ok(result);
-    }
+    [HttpDelete("{id:guid}")]
+    public async Task<ApiResponse<bool>> Delete(
+        Guid id,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+               new DeleteProductCommand(id),
+               cancellationToken);
+
 }

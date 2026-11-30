@@ -114,11 +114,11 @@ public class ProductApiTests
 
             var responseBody = await response.Content.ReadAsStringAsync();
             Assert.True(
-    response.StatusCode == HttpStatusCode.Created,
-    $"Status: {response.StatusCode}\nResponse Body: {responseBody}");
+                response.StatusCode == HttpStatusCode.OK,
+                $"Status: {response.StatusCode}\nResponse Body: {responseBody}");
 
             // Assert
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
             var result = await response.Content
                 .ReadFromJsonAsync<ApiResponse<Guid>>();
@@ -294,5 +294,120 @@ public class ProductApiTests
                 .Where(x => x.Id == product.Id)
                 .ExecuteDeleteAsync();
         }
+    }
+
+    [Fact]
+    public async Task DeleteProduct_Should_Soft_Delete_Product()
+    {
+        // Arrange
+        var product = new Product("Delete Test Product", 100, 5);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Products.AddAsync(product);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var response = await _client.DeleteAsync(
+                $"/api/Product/{product.Id}");
+
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            using var scope = _factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var deletedProduct = await dbContext.Products
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == product.Id);
+
+            deletedProduct.Should().NotBeNull();
+            deletedProduct!.DDate.Should().NotBeNull();
+        }
+        finally
+        {
+            using var scope = _factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Products
+                .IgnoreQueryFilters()
+                .Where(p => p.Id == product.Id)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task GetProducts_Should_Not_Return_Deleted_Product()
+    {
+        // Arrange
+        var product = new Product("Deleted Product", 100, 5);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Products.AddAsync(product);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var deleteResponse = await _client.DeleteAsync(
+                $"/api/Product/{product.Id}");
+
+            deleteResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var response = await _client.GetAsync("/api/Product");
+
+            var result = await response.Content
+                .ReadFromJsonAsync<ApiResponse<List<ProductDto>>>();
+
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            result.Should().NotBeNull();
+            result!.Success.Should().BeTrue();
+
+            result.Data.Should().NotContain(p => p.Id == product.Id);
+        }
+        finally
+        {
+            using var scope = _factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Products
+                .IgnoreQueryFilters()
+                .Where(p => p.Id == product.Id)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DeleteProduct_Should_Return_NotFound_When_Product_Does_Not_Exist()
+    {
+        // Arrange
+        var productId = Guid.NewGuid();
+
+        // Act
+        var response = await _client.DeleteAsync(
+            $"/api/Product/{productId}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

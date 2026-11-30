@@ -1,7 +1,7 @@
 ﻿
 namespace ShopBridge.Domain.Entities.Commons;
 
-public abstract class BaseEntity<T>
+public abstract class BaseEntity<T> : IAuditableEntity
 {
     public T Id { get; protected set; } = default!;
     public DateTime CDate { get; private set; }

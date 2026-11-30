@@ -31,26 +31,27 @@ public class AppDbContext : DbContext
     public override async Task<int> SaveChangesAsync(
         CancellationToken cancellationToken = default)
     {
+        var entries = ChangeTracker
+            .Entries<IAuditableEntity>()
+            .ToList();
+
         var currentTime = DateTime.Now;
 
-        foreach (var entry in ChangeTracker.Entries()
-                     .Where(e => e.Entity is BaseEntity<Guid>))
+        foreach (var entry in entries)
         {
-            var entity = (BaseEntity<Guid>)entry.Entity;
-
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entity.SetCreated(currentTime, null);
+                    entry.Entity.SetCreated(currentTime, null);
                     break;
 
                 case EntityState.Modified:
-                    entity.SetUpdated(currentTime, null);
+                    entry.Entity.SetUpdated(currentTime, null);
                     break;
 
                 case EntityState.Deleted:
                     entry.State = EntityState.Modified;
-                    entity.SetDeleted(currentTime, null);
+                    entry.Entity.SetDeleted(currentTime, null);
                     break;
             }
         }
