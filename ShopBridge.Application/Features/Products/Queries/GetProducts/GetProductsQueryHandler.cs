@@ -8,10 +8,13 @@ using ShopBridge.Domain.Entities;
 
 namespace ShopBridge.Application.Features.Products.Queries.GetProducts;
 
-public class GetProductsQueryHandler(IProductRepository productRepo)
+public class GetProductsQueryHandler(
+    IProductRepository productRepo)
     : IRequestHandler<GetProductsQuery, ApiResponse<List<ProductDto>>>
 {
-    public async Task<ApiResponse<List<ProductDto>>> Handle(GetProductsQuery request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<List<ProductDto>>> Handle(
+        GetProductsQuery request, 
+        CancellationToken cancellationToken)
     {
         var products = await productRepo.GetAll(cancellationToken);
 

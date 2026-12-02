@@ -1,6 +1,5 @@
 ﻿using ShopBridge.Domain.Entities.Commons;
 using ShopBridge.Domain.Exceptions;
-using System.Runtime.CompilerServices;
 
 namespace ShopBridge.Domain.Entities;
 
@@ -31,7 +30,7 @@ public class Category
         ParentId = parentId;
     }
 
-    private void UpdateInformation(string name, Guid? parentId = null)
+    public void UpdateInformation(string name, Guid? parentId = null)
     {
         ValidateInformation(name, parentId);
 

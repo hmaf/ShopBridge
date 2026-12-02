@@ -1,4 +1,6 @@
 ﻿
+using System.Linq.Expressions;
+
 namespace ShopBridge.Application.Abstractions.Repositories;
 
 public  interface IGenericRepository<T> where T : class
@@ -7,6 +9,9 @@ public  interface IGenericRepository<T> where T : class
         CancellationToken cancellationToken = default);
 
     Task<T?> GetById(Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> Any(Expression<Func<T, bool>> predicate,
         CancellationToken cancellationToken = default);
 
     Task Add(T entity,

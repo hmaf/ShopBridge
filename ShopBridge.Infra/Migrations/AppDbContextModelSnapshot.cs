@@ -45,6 +45,11 @@ namespace ShopBridge.Infra.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("NormalizedName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(\"Name\")", true);
+
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid");
 
@@ -56,7 +61,17 @@ namespace ShopBridge.Infra.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Categories_Root_Name")
+                        .HasFilter("\"ParentId\" IS NULL AND \"DDate\" IS NULL");
+
                     b.HasIndex("ParentId");
+
+                    b.HasIndex("ParentId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Categories_Parent_Name")
+                        .HasFilter("\"ParentId\" IS NOT NULL AND \"DDate\" IS NULL");
 
                     b.ToTable("Categories", (string)null);
                 });

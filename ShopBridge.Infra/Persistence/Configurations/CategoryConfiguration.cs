@@ -18,10 +18,25 @@ public class CategoryConfiguration
             .HasMaxLength(200);
 
         builder.HasOne(o => o.Parent)
-            .WithMany(o=>o.Children)
-            .HasForeignKey(o=>o.ParentId)
+            .WithMany(o => o.Children)
+            .HasForeignKey(o => o.ParentId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(o => o.ParentId);
+
+        builder.Property<string>("NormalizedName")
+            .HasComputedColumnSql(
+                "lower(\"Name\")",
+                stored: true);
+
+        builder.HasIndex("NormalizedName")
+            .IsUnique()
+            .HasFilter("\"ParentId\" IS NULL AND \"DDate\" IS NULL")
+            .HasDatabaseName("IX_Categories_Root_Name");
+
+        builder.HasIndex("ParentId", "NormalizedName")
+            .IsUnique()
+            .HasFilter("\"ParentId\" IS NOT NULL AND \"DDate\" IS NULL")
+            .HasDatabaseName("IX_Categories_Parent_Name");
     }
 }
