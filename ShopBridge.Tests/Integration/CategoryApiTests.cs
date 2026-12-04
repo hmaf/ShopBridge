@@ -1,5 +1,4 @@
-﻿
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Application.Features.Categories.DTOs;
 using ShopBridge.Domain.Entities;
@@ -11,9 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ShopBridge.Tests.Integration;
 
+[Collection(IntegrationTestCollection.Name)]
 public class CategoryApiTests
-    : IClassFixture<CustomWebApplicationFactory>
-
 {
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;

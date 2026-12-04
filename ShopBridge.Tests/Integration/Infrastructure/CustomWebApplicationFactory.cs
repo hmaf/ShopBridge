@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc.Testing;
+﻿
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,21 +12,11 @@ namespace ShopBridge.Tests.Integration.Infrastructure;
 public sealed class CustomWebApplicationFactory
     : WebApplicationFactory<global::Program>
 {
-    private const string DefaultConnectionKey = "ConnectionStrings__DefaultConnection";
-
-    private const string LogsConnectionKey = "ConnectionStrings__LogsConnection";
-
-    private readonly string? _originalDefaultConnection;
-    private readonly string? _originalLogsConnection;
+    private readonly string _defaultConnection;
+    private readonly string _logsConnection;
 
     public CustomWebApplicationFactory()
     {
-        _originalDefaultConnection =
-            Environment.GetEnvironmentVariable(DefaultConnectionKey);
-
-        _originalLogsConnection =
-            Environment.GetEnvironmentVariable(LogsConnectionKey);
-
         var configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile(
@@ -35,33 +26,42 @@ public sealed class CustomWebApplicationFactory
             .AddEnvironmentVariables()
             .Build();
 
-        var defaultConnection =
-            configuration.GetConnectionString("DefaultConnection");
+        _defaultConnection =
+            configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException(
+                    "DefaultConnection is not configured for integration tests.");
 
-        var logsConnection =
-            configuration.GetConnectionString("LogsConnection");
+        _logsConnection =
+            configuration.GetConnectionString("LogsConnection")
+                ?? throw new InvalidOperationException(
+                    "LogsConnection is not configured for integration tests.");
 
         ValidateDatabase(
-            defaultConnection,
+            _defaultConnection,
             "DefaultConnection",
             "shopbridge_test_db");
 
         ValidateDatabase(
-            logsConnection,
+            _logsConnection,
             "LogsConnection",
             "shopbridge_test_logs_db");
-
-        Environment.SetEnvironmentVariable(
-            DefaultConnectionKey,
-            defaultConnection);
-
-        Environment.SetEnvironmentVariable(
-            LogsConnectionKey,
-            logsConnection);
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            configuration.AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:DefaultConnection"] =
+                        _defaultConnection,
+
+                    ["ConnectionStrings:LogsConnection"] =
+                        _logsConnection
+                });
+        });
+
         var host = base.CreateHost(builder);
 
         using var scope = host.Services.CreateScope();
@@ -75,16 +75,10 @@ public sealed class CustomWebApplicationFactory
     }
 
     private static void ValidateDatabase(
-        string? connectionString,
+        string connectionString,
         string connectionName,
         string expectedDatabase)
     {
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                $"{connectionName} is not configured for integration tests.");
-        }
-
         var connection =
             new NpgsqlConnectionStringBuilder(connectionString);
 
@@ -97,21 +91,5 @@ public sealed class CustomWebApplicationFactory
                 $"Integration tests must use '{expectedDatabase}' " +
                 $"for {connectionName}.");
         }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            Environment.SetEnvironmentVariable(
-                DefaultConnectionKey,
-                _originalDefaultConnection);
-
-            Environment.SetEnvironmentVariable(
-                LogsConnectionKey,
-                _originalLogsConnection);
-        }
-
-        base.Dispose(disposing);
     }
 }

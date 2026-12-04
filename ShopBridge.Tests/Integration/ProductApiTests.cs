@@ -1,5 +1,4 @@
-﻿
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -13,8 +12,8 @@ using Xunit;
 
 namespace ShopBridge.Tests.Integration;
 
+[Collection(IntegrationTestCollection.Name)]
 public class ProductApiTests
-    : IClassFixture<CustomWebApplicationFactory>
 {
     private readonly HttpClient _client;
     private readonly CustomWebApplicationFactory _factory;
