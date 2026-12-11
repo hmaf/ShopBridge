@@ -20,6 +20,7 @@ public static class MappingConfig
             .ConstructUsing(src => new Category(
                 src.Name,
                 src.ParentId));
+
         TypeAdapterConfig<Category, CategoryDto>.NewConfig();
     }
 }

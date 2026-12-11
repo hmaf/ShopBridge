@@ -3,8 +3,7 @@ using ShopBridge.Domain.Exceptions;
 
 namespace ShopBridge.Domain.Entities;
 
-public class Category
-    : BaseEntity<Guid>
+public class Category : BaseEntity<Guid>
 {
     public string Name { get; private set; } = null!;
 
@@ -17,7 +16,7 @@ public class Category
 
     public Category()
     {
-
+        
     }
 
     public Category(string name, Guid? parentId = null)
@@ -26,7 +25,7 @@ public class Category
 
         ValidateInformation(name, parentId);
 
-        Name = name;
+        Name = name.Trim();
         ParentId = parentId;
     }
 
@@ -34,15 +33,15 @@ public class Category
     {
         ValidateInformation(name, parentId);
 
-        Name = name;
+        Name = name.Trim();
         ParentId = parentId;
     }
 
-    private void ValidateInformation(string name, Guid? parentId = null)
+    private void ValidateInformation(string name, Guid? parentId)
     {
         if (string.IsNullOrWhiteSpace(name)
-            || name.Length < 2
-            || name.Length > 200)
+            || name.Trim().Length < 2
+            || name.Trim().Length > 200)
         {
             BusinessException.Throw(
                 612011619,

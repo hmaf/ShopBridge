@@ -26,7 +26,9 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
     public async Task<T?> GetById(
         Guid id, 
         CancellationToken cancellationToken = default)
-        => await _dbSet.FindAsync(new object[] { id },cancellationToken);
+        => await _dbSet.FirstOrDefaultAsync(
+            o => EF.Property<Guid>(o, "Id") == id,
+            cancellationToken);
 
     public async Task Add(
         T entity,

@@ -1,5 +1,7 @@
 ﻿using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ShopBridge.Application.Abstractions.Logging;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Domain.Exceptions;
@@ -50,11 +52,23 @@ public sealed class GlobalExceptionHandler(
         return true;
     }
 
-    private static (int StatusCode, string Message) Map(Exception exception) =>
-        exception switch
+    private static (int StatusCode, string Message) Map(Exception exception)
+    {
+        if (exception is DbUpdateException
+            && exception.GetBaseException() is PostgresException
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation
+            })
+        {
+            return (
+                StatusCodes.Status409Conflict,
+                "A record with the same unique value already exists.");
+        }
+
+        return exception switch
         {
             BusinessException businessException => (
-                businessException.ErrorType switch 
+                businessException.ErrorType switch
                 {
                     BusinessErrorType.NotFound =>
                         StatusCodes.Status404NotFound,
@@ -62,7 +76,7 @@ public sealed class GlobalExceptionHandler(
                     BusinessErrorType.Conflict =>
                         StatusCodes.Status409Conflict,
 
-                    BusinessErrorType.Validation => 
+                    BusinessErrorType.Validation =>
                         StatusCodes.Status400BadRequest,
 
                     _ => StatusCodes.Status400BadRequest
@@ -79,6 +93,7 @@ public sealed class GlobalExceptionHandler(
                 StatusCodes.Status500InternalServerError,
                 "An unexpected error occurred.")
         };
+    }
 
     private async Task LogAsync(
         ILogService logService,
@@ -121,6 +136,23 @@ public sealed class GlobalExceptionHandler(
                     exception.Message,
                     cancellationToken);
                 break;
+
+            case DbUpdateException
+                when exception.GetBaseException() is PostgresException
+                {
+                    SqlState: PostgresErrorCodes.UniqueViolation
+                }:
+
+                            logger.LogWarning(
+                                exception,
+                                "A database unique constraint was violated.");
+
+                            await logService.LogBusinessErrorAsync(
+                                request,
+                                StatusCodes.Status409Conflict,
+                                "A record with the same unique value already exists.",
+                                cancellationToken);
+                            break;
 
             default:
                 logger.LogError(

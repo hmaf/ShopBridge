@@ -14,8 +14,12 @@ public class CreateCategoryCommandHandler(
     IUnitOfWork uow)
     : IRequestHandler<CreateCategoryCommand, ApiResponse<Guid>>
 {
-    public async Task<ApiResponse<Guid>> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
+    public async Task<ApiResponse<Guid>> Handle(
+        CreateCategoryCommand request,
+        CancellationToken cancellationToken)
     {
+        var normalizedName = request.Name.Trim().ToLower();
+
         if (request.ParentId.HasValue)
         {
             var parent = await repo.GetById(
@@ -29,20 +33,21 @@ public class CreateCategoryCommandHandler(
                     "Parent category not found.",
                     BusinessErrorType.NotFound);
             }
-
-            var isDuplicate = await repo.Any(
-                x => x.ParentId == request.ParentId &&
-                     x.Name.ToLower() == request.Name.ToLower(),
-                cancellationToken);
-
-            if (isDuplicate)
-            {
-                BusinessException.Throw(
-                    612021742,
-                    "A category with this name already exists under the specified parent.",
-                    BusinessErrorType.Validation);
-            }
         }
+
+        var isDuplicate = await repo.Any(
+            x => x.ParentId == request.ParentId
+                && x.Name.ToLower() == normalizedName,
+            cancellationToken);
+
+        if (isDuplicate)
+        {
+            BusinessException.Throw(
+                612021742,
+                "A category with this name already exists under the specified parent.",
+                BusinessErrorType.Conflict);
+        }
+
 
         var category = request.Adapt<Category>();
 

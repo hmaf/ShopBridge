@@ -1,8 +1,9 @@
 ﻿using MediatR;
-using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ShopBridge.Application.Common.Mapping;
+using ShopBridge.Application.Features.Categories.Commands.CreateCategory;
+using ShopBridge.Application.Features.Categories.Commands.DeleteCategory;
+using ShopBridge.Application.Features.Categories.Commands.UpdateCategory;
 using ShopBridge.Application.Features.Categories.DTOs;
 using ShopBridge.Application.Features.Categories.Queries.GetCategories;
 using ShopBridge.Application.Features.Categories.Queries.GetCategoryById;
@@ -30,5 +31,30 @@ public class CategoryController : BaseController
         CancellationToken cancellationToken) 
         => await _sender.Send(
             new GetCategoryByIdQuery(id),
+            cancellationToken);
+
+    [HttpPost]
+    public async Task<ApiResponse<Guid>> Create(
+        CreateCategoryCommand command,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+            command,
+            cancellationToken);
+
+    [HttpPut("{id:guid}")]
+    public async Task<ApiResponse<Guid>> Update(
+        Guid id,
+        [FromBody] UpdateCategoryCommand command,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+            command with { Id = id },
+            cancellationToken);
+
+    [HttpDelete("{id:guid}")]
+    public async Task<ApiResponse<bool>> Delete(
+        Guid id,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+            new DeleteCategoryCommand(id),
             cancellationToken);
 }
