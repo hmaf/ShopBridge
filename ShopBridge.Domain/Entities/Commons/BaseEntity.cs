@@ -14,6 +14,9 @@ public abstract class BaseEntity<T> : IAuditableEntity
 
     public void SetCreated(DateTime date, Guid? userId)
     {
+        if (CDate != default)
+            return;
+
         CDate = date;
         CreatedBy = userId;
     }
@@ -26,6 +29,9 @@ public abstract class BaseEntity<T> : IAuditableEntity
 
     public void SetDeleted(DateTime date, Guid? userId)
     {
+        if (IsDeleted)
+            return;
+
         DDate = date;
         DeletedBy = userId;
     }

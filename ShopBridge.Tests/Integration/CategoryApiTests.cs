@@ -122,6 +122,109 @@ public class CategoryApiTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task UpdateCategory_Should_Reject_Cycle()
+    {
+        // Arrange
+        var parent = new Category("Parent Category");
+        var child = new Category("Child Category", parent.Id);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Categories.AddRangeAsync(parent, child);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var response = await _client.PutAsJsonAsync(
+                $"/api/Category/{parent.Id}",
+                new
+                {
+                    name = parent.Name,
+                    parentId = child.Id
+                });
+
+            // Assert
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        finally
+        {
+            await CleanupCategories(parent.Id, child.Id);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteCategory_Should_Reject_When_Category_Has_Active_Children()
+    {
+        // Arrange
+        var parent = new Category("Parent Category");
+        var child = new Category("Child Category", parent.Id);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Categories.AddRangeAsync(parent, child);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var response = await _client.DeleteAsync(
+                $"/api/Category/{parent.Id}");
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+        finally
+        {
+            await CleanupCategories(parent.Id, child.Id);
+        }
+    }
+
+    [Fact]
+    public async Task CreateCategory_Should_Reject_Duplicate_Root_Category()
+    {
+        // Arrange
+        var categoryName = $"Duplicate Category {Guid.NewGuid():N}";
+        var existingCategory = new Category(categoryName);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Categories.AddAsync(existingCategory);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var response = await _client.PostAsJsonAsync(
+                "/api/Category",
+                new
+                {
+                    name = categoryName,
+                    parentId = (Guid?)null
+                });
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+        finally
+        {
+            await CleanupCategories(existingCategory.Id);
+        }
+    }
+
     private async Task CleanupCategories(params Guid[] categoryIds)
     {
         using var scope = _factory.Services.CreateScope();
@@ -135,3 +238,4 @@ public class CategoryApiTests
             .ExecuteDeleteAsync();
     }
 }
+

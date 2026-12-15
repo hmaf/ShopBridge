@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using ShopBridge.Domain.Entities;
 using ShopBridge.Domain.Entities.Commons;
 using ShopBridge.Infra.Persistence.Configurations;
@@ -8,9 +9,9 @@ namespace ShopBridge.Infra.Persistence;
 
 public class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
     {
-        
     }
 
     public DbSet<Product> Products => Set<Product>();
@@ -28,11 +29,33 @@ public class AppDbContext : DbContext
         ApplySoftDeleteFilters(modelBuilder);
     }
 
-    public override async Task<int> SaveChangesAsync(
+    public override int SaveChanges(
+        bool acceptAllChangesOnSuccess)
+    {
+        UpdateAuditFields();
+
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
+    {
+        UpdateAuditFields();
+
+        return base.SaveChangesAsync(
+            acceptAllChangesOnSuccess,
+            cancellationToken);
+    }
+
+    private void UpdateAuditFields()
     {
         var entries = ChangeTracker
             .Entries<IAuditableEntity>()
+            .Where(entry =>
+                entry.State is EntityState.Added
+                    or EntityState.Modified
+                    or EntityState.Deleted)
             .ToList();
 
         var currentTime = DateTime.Now;
@@ -55,8 +78,6 @@ public class AppDbContext : DbContext
                     break;
             }
         }
-
-        return await base.SaveChangesAsync(cancellationToken);
     }
 
     private static void ApplySoftDeleteFilters(ModelBuilder modelBuilder)
@@ -65,7 +86,9 @@ public class AppDbContext : DbContext
         {
             if (IsBaseEntity(entityType.ClrType))
             {
-                ApplySoftDeleteFilter(modelBuilder, entityType.ClrType);
+                ApplySoftDeleteFilter(
+                    modelBuilder,
+                    entityType.ClrType);
             }
         }
     }

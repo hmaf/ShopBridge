@@ -16,25 +16,31 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
+        if (exception is OperationCanceledException
+            && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            return false;
+        }
+
         var (statusCode, message) = Map(exception);
 
         try
         {
-            // IExceptionHandler is a singleton, ILogService is scoped.
             var logService = httpContext.RequestServices
                 .GetRequiredService<ILogService>();
 
             var request = new
             {
+                TraceIdentifier = httpContext.TraceIdentifier,
                 Method = httpContext.Request.Method,
-                Path = httpContext.Request.Path.Value,
-                QueryString = httpContext.Request.QueryString.Value,
-                Body = await ReadRequestBodyAsync(
-                    httpContext.Request, cancellationToken)
+                Path = httpContext.Request.Path.Value
             };
 
             await LogAsync(
-                logService, exception, request, cancellationToken);
+                logService,
+                exception,
+                request,
+                cancellationToken);
         }
         catch (Exception loggingException)
         {
@@ -42,6 +48,9 @@ public sealed class GlobalExceptionHandler(
                 loggingException,
                 "Failed to persist exception log.");
         }
+
+        if (httpContext.Response.HasStarted)
+            return false;
 
         httpContext.Response.StatusCode = statusCode;
 
@@ -52,13 +61,10 @@ public sealed class GlobalExceptionHandler(
         return true;
     }
 
-    private static (int StatusCode, string Message) Map(Exception exception)
+    private static (int StatusCode, string Message) Map(
+        Exception exception)
     {
-        if (exception is DbUpdateException
-            && exception.GetBaseException() is PostgresException
-            {
-                SqlState: PostgresErrorCodes.UniqueViolation
-            })
+        if (TryGetUniqueViolation(exception, out _))
         {
             return (
                 StatusCodes.Status409Conflict,
@@ -83,11 +89,17 @@ public sealed class GlobalExceptionHandler(
                 },
                 businessException.Message),
 
-            ValidationException => (
-                StatusCodes.Status400BadRequest, exception.Message),
+            ValidationException validationException => (
+                StatusCodes.Status400BadRequest,
+                string.Join(
+                    " ",
+                    validationException.Errors
+                        .Select(x => x.ErrorMessage)
+                        .Distinct())),
 
             KeyNotFoundException => (
-                StatusCodes.Status404NotFound, exception.Message),
+                StatusCodes.Status404NotFound,
+                exception.Message),
 
             _ => (
                 StatusCodes.Status500InternalServerError,
@@ -101,6 +113,22 @@ public sealed class GlobalExceptionHandler(
         object request,
         CancellationToken cancellationToken)
     {
+        if (TryGetUniqueViolation(exception, out var postgresException))
+        {
+            logger.LogWarning(
+                exception,
+                "Database unique constraint violated. Constraint: {ConstraintName}",
+                postgresException.ConstraintName);
+
+            await logService.LogBusinessErrorAsync(
+                request,
+                StatusCodes.Status409Conflict,
+                "A record with the same unique value already exists.",
+                cancellationToken);
+
+            return;
+        }
+
         switch (exception)
         {
             case BusinessException businessException:
@@ -117,18 +145,25 @@ public sealed class GlobalExceptionHandler(
                 break;
 
             case ValidationException validationException:
-                logger.LogWarning(exception, "Request validation failed.");
+                logger.LogWarning(
+                    exception,
+                    "Request validation failed.");
 
                 await logService.LogBusinessErrorAsync(
                     request,
                     StatusCodes.Status400BadRequest,
-                    validationException.Message,
+                    string.Join(
+                        " ",
+                        validationException.Errors
+                            .Select(x => x.ErrorMessage)
+                            .Distinct()),
                     cancellationToken);
                 break;
 
             case KeyNotFoundException:
                 logger.LogWarning(
-                    exception, "Requested resource was not found.");
+                    exception,
+                    "Requested resource was not found.");
 
                 await logService.LogBusinessErrorAsync(
                     request,
@@ -137,26 +172,10 @@ public sealed class GlobalExceptionHandler(
                     cancellationToken);
                 break;
 
-            case DbUpdateException
-                when exception.GetBaseException() is PostgresException
-                {
-                    SqlState: PostgresErrorCodes.UniqueViolation
-                }:
-
-                            logger.LogWarning(
-                                exception,
-                                "A database unique constraint was violated.");
-
-                            await logService.LogBusinessErrorAsync(
-                                request,
-                                StatusCodes.Status409Conflict,
-                                "A record with the same unique value already exists.",
-                                cancellationToken);
-                            break;
-
             default:
                 logger.LogError(
-                    exception, "An unhandled system exception occurred.");
+                    exception,
+                    "An unhandled system exception occurred.");
 
                 await logService.LogSystemErrorAsync(
                     request,
@@ -167,19 +186,15 @@ public sealed class GlobalExceptionHandler(
         }
     }
 
-    private static async Task<string> ReadRequestBodyAsync(
-        HttpRequest request,
-        CancellationToken cancellationToken)
+    private static bool TryGetUniqueViolation(
+        Exception exception,
+        out PostgresException postgresException)
     {
-        if (!request.Body.CanSeek)
-            return string.Empty;
+        postgresException = exception.GetBaseException()
+            as PostgresException ?? null!;
 
-        request.Body.Position = 0;
-
-        using var reader = new StreamReader(request.Body, leaveOpen: true);
-        var body = await reader.ReadToEndAsync(cancellationToken);
-
-        request.Body.Position = 0;
-        return body;
+        return exception is DbUpdateException
+            && postgresException?.SqlState
+                == PostgresErrorCodes.UniqueViolation;
     }
 }
