@@ -1,13 +1,8 @@
-﻿
-
-using FluentAssertions;
-using MediatR.NotificationPublishers;
+﻿using FluentAssertions;
 using Moq;
 using ShopBridge.Application.Abstractions.Repositories;
 using ShopBridge.Application.Features.Products.Queries.GetProducts;
 using ShopBridge.Domain.Entities;
-using FluentAssertions;
-using ShopBridge.Application.Features.Products.DTOs;
 
 namespace ShopBridge.Tests.Application.Products.Queries;
 
@@ -19,14 +14,14 @@ public class GetProductsQueryHandlerTests
         // Arrange
         var products = new List<Product>
         {
-            new("Laptop", 50000m, 10),
-            new("Mouse", 1000m, 20)
+            new("Laptop", 50000m, 10, Guid.NewGuid()),
+            new("Mouse", 1000m, 20, Guid.NewGuid())
         };
 
         var repositoryMock = new Mock<IProductRepository>();
 
         repositoryMock
-            .Setup(o => o.GetAll(It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAll(It.IsAny<CancellationToken>()))
             .ReturnsAsync(products);
 
         var handler = new GetProductsQueryHandler(repositoryMock.Object);
@@ -40,8 +35,8 @@ public class GetProductsQueryHandlerTests
         result.Data.Should().HaveCount(2);
 
         repositoryMock.Verify(
-            o => o.GetAll(It.IsAny<CancellationToken>()),
-            Times.Once());
+            x => x.GetAll(It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -51,16 +46,18 @@ public class GetProductsQueryHandlerTests
         var repositoryMock = new Mock<IProductRepository>();
 
         repositoryMock
-            .Setup(o => o.GetAll(It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetAll(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Product>());
 
         var handler = new GetProductsQueryHandler(repositoryMock.Object);
 
         // Act
-        var result = await handler.Handle(new GetProductsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetProductsQuery(),
+            CancellationToken.None);
 
         // Assert
-        Assert.Empty(result.Data);
+        result.Data.Should().BeEmpty();
     }
 
     [Fact]
@@ -79,7 +76,9 @@ public class GetProductsQueryHandlerTests
         var handler = new GetProductsQueryHandler(repositoryMock.Object);
 
         // Act
-        await handler.Handle(new GetProductsQuery(), expectedToken);
+        await handler.Handle(
+            new GetProductsQuery(),
+            expectedToken);
 
         // Assert
         repositoryMock.Verify(

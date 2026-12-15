@@ -9,7 +9,8 @@ using ShopBridge.Domain.Exceptions;
 namespace ShopBridge.Application.Features.Categories.Commands.DeleteCategory;
 
 public class DeleteCategoryCommandHandler(
-    IGenericRepository<Category> repo,
+    IGenericRepository<Category> categoryRepo,
+    IGenericRepository<Product> productRepo,
     IUnitOfWork uow)
     : IRequestHandler<DeleteCategoryCommand, ApiResponse<bool>>
 {
@@ -17,7 +18,7 @@ public class DeleteCategoryCommandHandler(
         DeleteCategoryCommand request,
         CancellationToken cancellationToken)
     {
-        var category = await repo.GetById(
+        var category = await categoryRepo.GetById(
             request.id,
             cancellationToken);
 
@@ -29,7 +30,7 @@ public class DeleteCategoryCommandHandler(
                 BusinessErrorType.NotFound);
         }
 
-        var hasActiveChildren = await repo.Any(
+        var hasActiveChildren = await categoryRepo.Any(
             x => x.ParentId == request.id,
             cancellationToken);
 
@@ -41,7 +42,19 @@ public class DeleteCategoryCommandHandler(
                 BusinessErrorType.Conflict);
         }
 
-        repo.Delete(category);
+        var hasActiveProducts = await productRepo.Any(
+            x => x.CategoryId == request.id,
+            cancellationToken);
+
+        if (hasActiveProducts)
+        {
+            BusinessException.Throw(
+                611151452,
+                "A category with active products cannot be deleted.",
+                BusinessErrorType.Conflict);
+        }
+
+        categoryRepo.Delete(category);
         await uow.SaveChangesAsync(cancellationToken);
 
         return ApiResponse<bool>.SuccessResponse(true);

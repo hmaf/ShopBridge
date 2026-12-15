@@ -14,7 +14,14 @@ public class GetProductByIdQueryHandlerTests
     public async Task Handle_Should_Return_Product_When_Product_Exists()
     {
         // Arrange
-        var product = new Product("Laptop", 50000m, 10);
+        var categoryId = Guid.NewGuid();
+
+        var product = new Product(
+            "Laptop",
+            50000m,
+            10,
+            categoryId);
+
         var repositoryMock = new Mock<IGenericRepository<Product>>();
 
         repositoryMock
@@ -23,9 +30,10 @@ public class GetProductByIdQueryHandlerTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
-        var handler = new GetProductByIdQueryHandler(repositoryMock.Object);
+        var handler = new GetProductByIdQueryHandler(
+            repositoryMock.Object);
 
-        // Act 
+        // Act
         var result = await handler.Handle(
             new GetProductByIdQuery(product.Id),
             CancellationToken.None);
@@ -36,33 +44,38 @@ public class GetProductByIdQueryHandlerTests
         result.Data.Name.Should().Be(product.Name);
         result.Data.Price.Should().Be(product.Price);
         result.Data.Stock.Should().Be(product.Stock);
+        result.Data.CategoryId.Should().Be(categoryId);
 
         repositoryMock.Verify(
-            o => o.GetById(product.Id, It.IsAny<CancellationToken>()),
+            o => o.GetById(
+                product.Id,
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Fact]
     public async Task Handle_Should_Return_Null_When_Product_Does_Not_Exist()
     {
-        // arrange 
+        // Arrange
         var productId = Guid.NewGuid();
+
         var repositoryMock = new Mock<IGenericRepository<Product>>();
 
-        repositoryMock.Setup(
-            o => o.GetById(
-                productId, 
+        repositoryMock
+            .Setup(o => o.GetById(
+                productId,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
-        var handler = new GetProductByIdQueryHandler(repositoryMock.Object);
+        var handler = new GetProductByIdQueryHandler(
+            repositoryMock.Object);
 
         // Act
         Func<Task> act = async () => await handler.Handle(
             new GetProductByIdQuery(productId),
             CancellationToken.None);
 
-        // Assert 
+        // Assert
         await act.Should()
             .ThrowAsync<BusinessException>();
     }
@@ -81,7 +94,8 @@ public class GetProductByIdQueryHandlerTests
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
-        var handler = new GetProductByIdQueryHandler(repositoryMock.Object);
+        var handler = new GetProductByIdQueryHandler(
+            repositoryMock.Object);
 
         // Act
         Func<Task> act = async () => await handler.Handle(
@@ -99,7 +113,9 @@ public class GetProductByIdQueryHandlerTests
             .Be($"Product with ID '{productId}' was not found.");
 
         repositoryMock.Verify(
-            o => o.GetById(productId, It.IsAny<CancellationToken>()),
+            o => o.GetById(
+                productId,
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

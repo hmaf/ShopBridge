@@ -7,6 +7,7 @@ public record UpdateProductCommand(
     Guid id,
     string name,
     decimal price,
-    int stock)
+    int stock,
+    Guid categoryId)
     : IRequest<ApiResponse<Guid>>;
  

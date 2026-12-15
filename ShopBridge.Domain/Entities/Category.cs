@@ -14,6 +14,9 @@ public class Category : BaseEntity<Guid>
     public ICollection<Category> Children { get; private set; }
         = new List<Category>();
 
+    public ICollection<Product> Products { get; private set; }
+        = new List<Product>();
+
     public Category()
     {
         

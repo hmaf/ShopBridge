@@ -7,25 +7,17 @@ using ShopBridge.Domain.Exceptions;
 
 namespace ShopBridge.Application.Features.Products.Commands.UpdateProduct;
 
-public class UpdateProductCommandHandler
+public class UpdateProductCommandHandler(
+    IGenericRepository<Product> productRepo,
+    IGenericRepository<Category> categoryRepo,
+    IUnitOfWork uow)
     : IRequestHandler<UpdateProductCommand, ApiResponse<Guid>>
 {
-    private readonly IGenericRepository<Product> _repository;
-    private readonly IUnitOfWork _unitOfWork;
-
-    public UpdateProductCommandHandler(
-        IGenericRepository<Product> repository,
-        IUnitOfWork unitOfWork)
-    {
-        _repository = repository;
-        _unitOfWork = unitOfWork;
-    }
-
     public async Task<ApiResponse<Guid>> Handle(
         UpdateProductCommand request, 
         CancellationToken cancellationToken)
     {
-        var product = await _repository.GetById(
+        var product = await productRepo.GetById(
             request.id,
             cancellationToken);
 
@@ -37,12 +29,25 @@ public class UpdateProductCommandHandler
                 BusinessErrorType.NotFound);
         }
 
+        var categoryExists = await categoryRepo.Any(
+            x => x.Id == request.categoryId,
+            cancellationToken);
+
+        if (!categoryExists)
+        {
+            BusinessException.Throw(
+                611151448,
+                "Category not found.",
+                BusinessErrorType.NotFound);
+        }
+
         product.UpdateInformation(
             request.name,
             request.price,
-            request.stock);
+            request.stock,
+            request.categoryId);
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await uow.SaveChangesAsync(cancellationToken);
 
         return ApiResponse<Guid>.SuccessResponse(product.Id);
     }

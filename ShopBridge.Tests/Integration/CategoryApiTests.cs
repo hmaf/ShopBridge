@@ -225,6 +225,62 @@ public class CategoryApiTests
         }
     }
 
+
+    [Fact]
+    public async Task DeleteCategory_Should_Reject_When_Category_Has_Active_Products()
+    {
+        // Arrange
+        var category = new Category(
+            $"Category With Product {Guid.NewGuid():N}");
+
+        var product = new Product(
+            "Product In Category",
+            100,
+            5,
+            category.Id);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            await dbContext.Categories.AddAsync(category);
+            await dbContext.Products.AddAsync(product);
+            await dbContext.SaveChangesAsync();
+        }
+
+        try
+        {
+            // Act
+            var response = await _client.DeleteAsync(
+                $"/api/Category/{category.Id}");
+
+            // Assert
+            Assert.Equal(
+                HttpStatusCode.Conflict,
+                response.StatusCode);
+        }
+        finally
+        {
+            using var scope = _factory.Services.CreateScope();
+
+            var dbContext = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            // Product must be deleted before Category.
+            await dbContext.Products
+                .IgnoreQueryFilters()
+                .Where(x => x.Id == product.Id)
+                .ExecuteDeleteAsync();
+
+            await dbContext.Categories
+                .IgnoreQueryFilters()
+                .Where(x => x.Id == category.Id)
+                .ExecuteDeleteAsync();
+        }
+    }
+
+
     private async Task CleanupCategories(params Guid[] categoryIds)
     {
         using var scope = _factory.Services.CreateScope();

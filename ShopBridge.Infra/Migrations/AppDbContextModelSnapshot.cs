@@ -85,6 +85,9 @@ namespace ShopBridge.Infra.Migrations
                     b.Property<DateTime>("CDate")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
@@ -114,6 +117,8 @@ namespace ShopBridge.Infra.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.ToTable("Products", (string)null);
                 });
 
@@ -127,9 +132,22 @@ namespace ShopBridge.Infra.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("ShopBridge.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("ShopBridge.Domain.Entities.Category", "Category")
+                        .WithMany("Products")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("ShopBridge.Domain.Entities.Category", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("Products");
                 });
 #pragma warning restore 612, 618
         }

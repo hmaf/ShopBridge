@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿
+using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -27,14 +28,10 @@ public class ProductApiTests
     [Fact]
     public async Task GetProducts_Should_Return_SuccessfulResponse()
     {
-        // Act
         var response = await _client.GetAsync("/api/Product");
 
-        // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
-        Assert.Equal(
-            "application/json",
+        Assert.Equal("application/json",
             response.Content.Headers.ContentType?.MediaType);
 
         var result = await response.Content
@@ -48,32 +45,18 @@ public class ProductApiTests
     [Fact]
     public async Task GetProductById_Should_Return_Product_When_Exists()
     {
-        // Arrange
-        using var scope = _factory.Services.CreateScope();
-
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
-
-        var product = new Product(
-            "Integration Test Product",
-            125.50m,
-            10);
-
-        await dbContext.Products.AddAsync(product);
-        await dbContext.SaveChangesAsync();
+        var (product, categoryId) = await CreateProductAsync(
+            "Integration Test Product", 125.50m, 10);
 
         try
         {
-            // Act
             var response = await _client.GetAsync(
                 $"/api/Product/{product.Id}");
 
             var result = await response.Content
                 .ReadFromJsonAsync<ApiResponse<ProductDto?>>();
 
-            // Assert
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
             Assert.NotNull(result);
             Assert.True(result.Success);
             Assert.NotNull(result.Data);
@@ -82,42 +65,38 @@ public class ProductApiTests
             Assert.Equal("Integration Test Product", result.Data.Name);
             Assert.Equal(125.50m, result.Data.Price);
             Assert.Equal(10, result.Data.Stock);
+            Assert.Equal(categoryId, result.Data.CategoryId);
         }
         finally
         {
-            // Cleanup
-            dbContext.Products.Remove(product);
-            await dbContext.SaveChangesAsync();
+            await CleanupProductAsync(product.Id, categoryId);
         }
     }
 
     [Fact]
     public async Task CreateProduct_Should_Create_Product_And_Return_CreatedResponse()
     {
-        // Arrange
-        var command = new
-        {
-            Name = "Created By Integration Test",
-            Price = 250.75m,
-            Stock = 20
-        };
-
+        var categoryId = await CreateCategoryAsync();
         Guid productId = Guid.Empty;
 
         try
         {
-            // Act
+            var command = new
+            {
+                Name = "Created By Integration Test",
+                Price = 250.75m,
+                Stock = 20,
+                CategoryId = categoryId
+            };
+
             var response = await _client.PostAsJsonAsync(
-                "/api/Product",
-                command);
+                "/api/Product", command);
 
             var responseBody = await response.Content.ReadAsStringAsync();
+
             Assert.True(
                 response.StatusCode == HttpStatusCode.OK,
                 $"Status: {response.StatusCode}\nResponse Body: {responseBody}");
-
-            // Assert
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
             var result = await response.Content
                 .ReadFromJsonAsync<ApiResponse<Guid>>();
@@ -128,7 +107,6 @@ public class ProductApiTests
 
             productId = result.Data;
 
-            // Verify persisted data through API
             var getResponse = await _client.GetAsync(
                 $"/api/Product/{productId}");
 
@@ -145,23 +123,13 @@ public class ProductApiTests
             Assert.Equal(command.Name, productResult.Data.Name);
             Assert.Equal(command.Price, productResult.Data.Price);
             Assert.Equal(command.Stock, productResult.Data.Stock);
+            Assert.Equal(categoryId, productResult.Data.CategoryId);
         }
         finally
         {
-            if (productId != Guid.Empty)
-            {
-                using var scope = _factory.Services.CreateScope();
-
-                var dbContext = scope.ServiceProvider
-                    .GetRequiredService<AppDbContext>();
-
-                await dbContext.Products
-                    .Where(p => p.Id == productId)
-                    .ExecuteDeleteAsync();
-            }
+            await CleanupProductAsync(productId, categoryId);
         }
     }
-
 
     [Theory]
     [InlineData("", 100, 10)]
@@ -172,39 +140,36 @@ public class ProductApiTests
         decimal price,
         int stock)
     {
-        // Arrange
-        var command = new
+        var categoryId = await CreateCategoryAsync();
+
+        try
         {
-            Name = name,
-            Price = price,
-            Stock = stock
-        };
+            var command = new
+            {
+                Name = name,
+                Price = price,
+                Stock = stock,
+                CategoryId = categoryId
+            };
 
-        // Act
-        var response = await _client.PostAsJsonAsync(
-            "/api/Product",
-            command);
+            var response = await _client.PostAsJsonAsync(
+                "/api/Product", command);
 
-        // Assert
-        Assert.Equal(
-            HttpStatusCode.BadRequest,
-            response.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        finally
+        {
+            await CleanupCategoryAsync(categoryId);
+        }
     }
 
     [Fact]
     public async Task UpdateProduct_Should_Update_Product_And_Return_Success()
     {
-        // Arrange
-        var product = new Product("Old Laptop", 1000, 5);
+        var (product, _) = await CreateProductAsync(
+            "Old Laptop", 1000, 5);
 
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            dbContext.Products.Add(product);
-            await dbContext.SaveChangesAsync();
-        }
+        var newCategoryId = await CreateCategoryAsync();
 
         try
         {
@@ -212,15 +177,13 @@ public class ProductApiTests
             {
                 name = "New Laptop",
                 price = 1500,
-                stock = 10
+                stock = 10,
+                categoryId = newCategoryId
             };
 
-            // Act
             var response = await _client.PutAsJsonAsync(
-                $"/api/Product/{product.Id}",
-                request);
+                $"/api/Product/{product.Id}", request);
 
-            // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             using var scope = _factory.Services.CreateScope();
@@ -236,17 +199,12 @@ public class ProductApiTests
             updatedProduct!.Name.Should().Be("New Laptop");
             updatedProduct.Price.Should().Be(1500);
             updatedProduct.Stock.Should().Be(10);
+            updatedProduct.CategoryId.Should().Be(newCategoryId);
         }
         finally
         {
-            using var scope = _factory.Services.CreateScope();
-
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            await dbContext.Products
-                .Where(x => x.Id == product.Id)
-                .ExecuteDeleteAsync();
+            await CleanupProductAsync(product.Id, product.CategoryId);
+            await CleanupCategoryAsync(newCategoryId);
         }
     }
 
@@ -255,20 +213,12 @@ public class ProductApiTests
     [InlineData("Valid Laptop", 0, 10)]
     [InlineData("Valid Laptop", 1500, -1)]
     public async Task UpdateProduct_Should_Return_BadRequest_For_Invalid_Input(
-    string name,
-    decimal price,
-    int stock)
+        string name,
+        decimal price,
+        int stock)
     {
-        // Arrange
-        var product = new Product("Old Laptop", 1000, 5);
-
-        using var scope = _factory.Services.CreateScope();
-
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
-
-        await dbContext.Products.AddAsync(product);
-        await dbContext.SaveChangesAsync();
+        var (product, _) = await CreateProductAsync(
+            "Old Laptop", 1000, 5);
 
         try
         {
@@ -276,47 +226,32 @@ public class ProductApiTests
             {
                 name,
                 price,
-                stock
+                stock,
+                categoryId = product.CategoryId
             };
 
-            // Act
             var response = await _client.PutAsJsonAsync(
-                $"/api/Product/{product.Id}",
-                request);
+                $"/api/Product/{product.Id}", request);
 
-            // Assert
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
         finally
         {
-            await dbContext.Products
-                .Where(x => x.Id == product.Id)
-                .ExecuteDeleteAsync();
+            await CleanupProductAsync(product.Id, product.CategoryId);
         }
     }
 
     [Fact]
     public async Task DeleteProduct_Should_Soft_Delete_Product()
     {
-        // Arrange
-        var product = new Product("Delete Test Product", 100, 5);
-
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            await dbContext.Products.AddAsync(product);
-            await dbContext.SaveChangesAsync();
-        }
+        var (product, categoryId) = await CreateProductAsync(
+            "Delete Test Product", 100, 5);
 
         try
         {
-            // Act
             var response = await _client.DeleteAsync(
                 $"/api/Product/{product.Id}");
 
-            // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
 
             using var scope = _factory.Services.CreateScope();
@@ -334,36 +269,18 @@ public class ProductApiTests
         }
         finally
         {
-            using var scope = _factory.Services.CreateScope();
-
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            await dbContext.Products
-                .IgnoreQueryFilters()
-                .Where(p => p.Id == product.Id)
-                .ExecuteDeleteAsync();
+            await CleanupProductAsync(product.Id, categoryId);
         }
     }
 
     [Fact]
     public async Task GetProducts_Should_Not_Return_Deleted_Product()
     {
-        // Arrange
-        var product = new Product("Deleted Product", 100, 5);
-
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            await dbContext.Products.AddAsync(product);
-            await dbContext.SaveChangesAsync();
-        }
+        var (product, categoryId) = await CreateProductAsync(
+            "Deleted Product", 100, 5);
 
         try
         {
-            // Act
             var deleteResponse = await _client.DeleteAsync(
                 $"/api/Product/{product.Id}");
 
@@ -374,39 +291,95 @@ public class ProductApiTests
             var result = await response.Content
                 .ReadFromJsonAsync<ApiResponse<List<ProductDto>>>();
 
-            // Assert
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-
             result.Should().NotBeNull();
             result!.Success.Should().BeTrue();
-
             result.Data.Should().NotContain(p => p.Id == product.Id);
         }
         finally
         {
-            using var scope = _factory.Services.CreateScope();
-
-            var dbContext = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            await dbContext.Products
-                .IgnoreQueryFilters()
-                .Where(p => p.Id == product.Id)
-                .ExecuteDeleteAsync();
+            await CleanupProductAsync(product.Id, categoryId);
         }
     }
 
     [Fact]
     public async Task DeleteProduct_Should_Return_NotFound_When_Product_Does_Not_Exist()
     {
-        // Arrange
-        var productId = Guid.NewGuid();
-
-        // Act
         var response = await _client.DeleteAsync(
-            $"/api/Product/{productId}");
+            $"/api/Product/{Guid.NewGuid()}");
 
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private async Task<Guid> CreateCategoryAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var category = new Category(
+            $"Test Category {Guid.NewGuid():N}");
+
+        await dbContext.Categories.AddAsync(category);
+        await dbContext.SaveChangesAsync();
+
+        return category.Id;
+    }
+
+    private async Task<(Product Product, Guid CategoryId)> CreateProductAsync(
+        string name,
+        decimal price,
+        int stock)
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var category = new Category(
+            $"Test Category {Guid.NewGuid():N}");
+
+        var product = new Product(
+            name, price, stock, category.Id);
+
+        await dbContext.Categories.AddAsync(category);
+        await dbContext.Products.AddAsync(product);
+        await dbContext.SaveChangesAsync();
+
+        return (product, category.Id);
+    }
+
+    private async Task CleanupProductAsync(
+        Guid productId,
+        Guid categoryId)
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        await dbContext.Products
+            .IgnoreQueryFilters()
+            .Where(x => x.Id == productId)
+            .ExecuteDeleteAsync();
+
+        await dbContext.Categories
+            .IgnoreQueryFilters()
+            .Where(x => x.Id == categoryId)
+            .ExecuteDeleteAsync();
+    }
+
+    private async Task CleanupCategoryAsync(Guid categoryId)
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        await dbContext.Categories
+            .IgnoreQueryFilters()
+            .Where(x => x.Id == categoryId)
+            .ExecuteDeleteAsync();
     }
 }

@@ -12,6 +12,10 @@ public class Product : BaseEntity<Guid>
 
     public int Stock { get; private set; }
 
+    public Guid CategoryId { get; private set; }
+
+    public Category Category { get; private set; } = null!;
+
     private Product()
     {
     }
@@ -19,40 +23,39 @@ public class Product : BaseEntity<Guid>
     public Product(
         string name,
         decimal price,
-        int stock)
+        int stock,
+        Guid categoryId)
     {
-        ValidateInformation(
-            name,
-            price,
-            stock);
+        ValidateInformation(name, price, stock, categoryId);
 
         Id = Guid.NewGuid();
         Name = name;
         Price = price;
         Stock = stock;
+        CategoryId = categoryId;
     }
 
     public void UpdateInformation(
         string name,
         decimal price,
-        int stock)
+        int stock,
+        Guid categoryId)
     {
-        ValidateInformation(
-            name,
-            price, 
-            stock);
+        ValidateInformation(name, price, stock, categoryId);
 
         Name = name;
         Price = price;
         Stock = stock;
+        CategoryId = categoryId;
     }
 
-    private void ValidateInformation(
+    private static void ValidateInformation(
         string name,
         decimal price,
-        int stock)
+        int stock,
+        Guid categoryId)
     {
-        if(string.IsNullOrWhiteSpace(name)
+        if (string.IsNullOrWhiteSpace(name)
             || name.Length < 2
             || name.Length > 200)
         {
@@ -62,7 +65,7 @@ public class Product : BaseEntity<Guid>
                 BusinessErrorType.Validation);
         }
 
-        if(price <= 0)
+        if (price <= 0)
         {
             BusinessException.Throw(
                 611241208,
@@ -70,11 +73,19 @@ public class Product : BaseEntity<Guid>
                 BusinessErrorType.Validation);
         }
 
-        if(stock < 0)
+        if (stock < 0)
         {
             BusinessException.Throw(
                 611241210,
                 "Product stock cannot be negative.",
+                BusinessErrorType.Validation);
+        }
+
+        if (categoryId == Guid.Empty)
+        {
+            BusinessException.Throw(
+                611241212,
+                "Product category is required.",
                 BusinessErrorType.Validation);
         }
     }

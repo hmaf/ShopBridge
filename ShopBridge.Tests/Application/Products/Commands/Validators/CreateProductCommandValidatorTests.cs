@@ -1,5 +1,4 @@
-﻿
-using FluentAssertions;
+﻿using FluentAssertions;
 using FluentValidation.TestHelper;
 using ShopBridge.Application.Features.Products.Commands.CreateProduct;
 using ShopBridge.Application.Features.Products.Commands.Validators;
@@ -13,7 +12,8 @@ public class CreateProductCommandValidatorTests
     [Fact]
     public void Should_Return_Error_When_Name_Is_Empty()
     {
-        var command = new CreateProductCommand("", 100, 5);
+        var command = new CreateProductCommand(
+            "", 100, 5, Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
@@ -23,7 +23,8 @@ public class CreateProductCommandValidatorTests
     [Fact]
     public void Should_Return_Error_When_Price_Is_Zero()
     {
-        var command = new CreateProductCommand("Laptop", 0, 5);
+        var command = new CreateProductCommand(
+            "Laptop", 0, 5, Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
@@ -33,7 +34,8 @@ public class CreateProductCommandValidatorTests
     [Fact]
     public void Should_Return_Error_When_Stock_Is_Negative()
     {
-        var command = new CreateProductCommand("Laptop", 100, -1);
+        var command = new CreateProductCommand(
+            "Laptop", 100, -1, Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
@@ -43,7 +45,8 @@ public class CreateProductCommandValidatorTests
     [Fact]
     public void Should_Not_Return_Error_For_Valid_Command()
     {
-        var command = new CreateProductCommand("Laptop", 100, 5);
+        var command = new CreateProductCommand(
+            "Laptop", 100, 5, Guid.NewGuid());
 
         var result = _validator.TestValidate(command);
 
