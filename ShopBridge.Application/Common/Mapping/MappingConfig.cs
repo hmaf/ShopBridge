@@ -1,5 +1,6 @@
 ﻿
 using Mapster;
+using ShopBridge.Application.Common.Pagination;
 using ShopBridge.Application.Features.Categories.Commands.CreateCategory;
 using ShopBridge.Application.Features.Categories.DTOs;
 using ShopBridge.Application.Features.Products.DTOs;
@@ -22,5 +23,8 @@ public static class MappingConfig
                 src.ParentId));
 
         TypeAdapterConfig<Category, CategoryDto>.NewConfig();
+
+        TypeAdapterConfig.GlobalSettings
+            .NewConfig(typeof(PaginationResponse<>), typeof(PaginationResponse<>));
     }
 }

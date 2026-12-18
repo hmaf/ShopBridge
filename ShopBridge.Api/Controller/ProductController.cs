@@ -1,6 +1,7 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using ShopBridge.Application.Common.Mapping;
+using ShopBridge.Application.Common.Pagination;
 using ShopBridge.Application.Features.Products.Commands.CreateProduct;
 using ShopBridge.Application.Features.Products.Commands.DeleteProduct;
 using ShopBridge.Application.Features.Products.Commands.UpdateProduct;
@@ -20,9 +21,11 @@ public class ProductController : BaseController
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<ProductDto>>> GetAll(
-        CancellationToken cancellationToken)
-        => await _sender.Send(new GetProductsQuery(), cancellationToken);
+    public async Task<ApiResponse<PaginationResponse<ProductDto>>> GetAll(
+        int PageNumber = 1,
+        int PageSize = 10,
+        CancellationToken cancellationToken = default)
+        => await _sender.Send(new GetProductsQuery(PageSize, PageNumber), cancellationToken);
 
     [HttpGet("{id:guid}")]
     public async Task<ApiResponse<ProductDto?>> GetById(
