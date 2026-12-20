@@ -1,8 +1,7 @@
 ﻿
 using FluentValidation;
-using ShopBridge.Application.Features.Products.Commands.CreateProduct;
 
-namespace ShopBridge.Application.Features.Products.Commands.Validators;
+namespace ShopBridge.Application.Features.Products.Commands.CreateProduct;
 
 public class CreateProductCommandValidator : 
     AbstractValidator<CreateProductCommand>

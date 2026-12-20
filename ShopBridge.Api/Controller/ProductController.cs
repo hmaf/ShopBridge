@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Application.Common.Pagination;
 using ShopBridge.Application.Features.Products.Commands.CreateProduct;
+using ShopBridge.Application.Features.Products.Commands.DecreaseStock;
 using ShopBridge.Application.Features.Products.Commands.DeleteProduct;
+using ShopBridge.Application.Features.Products.Commands.IncreaseStock;
 using ShopBridge.Application.Features.Products.Commands.UpdateProduct;
 using ShopBridge.Application.Features.Products.DTOs;
 using ShopBridge.Application.Features.Products.Queries.GetProductById;
@@ -70,4 +72,21 @@ public class ProductController : BaseController
                new DeleteProductCommand(id),
                cancellationToken);
 
+    [HttpPatch("{id:guid}/increase-stock")]
+    public async Task<ApiResponse<bool>> IncreaseStock(
+        Guid id,
+        int quantity,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+            new IncreaseStockCommand(id, quantity),
+            cancellationToken);
+
+    [HttpPatch("{id:guid}/decrease-stock")]
+    public async Task<ApiResponse<bool>> DecreaseStock(
+        Guid id,
+        int quantity,
+        CancellationToken cancellationToken)
+        => await _sender.Send(
+            new DecreaseStockCommand(id, quantity),
+            cancellationToken);
 }

@@ -1,6 +1,5 @@
 ﻿using FluentValidation.TestHelper;
 using ShopBridge.Application.Features.Products.Commands.UpdateProduct;
-using ShopBridge.Application.Features.Products.Commands.Validators;
 
 namespace ShopBridge.Tests.Application.Products.Commands.Validators;
 
