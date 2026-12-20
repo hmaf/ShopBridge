@@ -32,7 +32,6 @@ public class UpdateProductCommandHandlerTests
             product.Id,
             "Gaming Laptop",
             2000,
-            10,
             newCategoryId);
 
         productRepo
@@ -62,7 +61,6 @@ public class UpdateProductCommandHandlerTests
 
         product.Name.Should().Be("Gaming Laptop");
         product.Price.Should().Be(2000);
-        product.Stock.Should().Be(10);
         product.CategoryId.Should().Be(newCategoryId);
 
         categoryRepo.Verify(
@@ -88,7 +86,6 @@ public class UpdateProductCommandHandlerTests
             Guid.NewGuid(),
             "Laptop",
             1000,
-            10,
             Guid.NewGuid());
 
         productRepo

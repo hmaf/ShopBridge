@@ -26,7 +26,15 @@ public class Product : BaseEntity<Guid>
         int stock,
         Guid categoryId)
     {
-        ValidateInformation(name, price, stock, categoryId);
+        ValidateInformation(name, price, categoryId);
+
+        if (stock < 0)
+        {
+            BusinessException.Throw(
+                611201531,
+                "Product stock cannot be negative.",
+                BusinessErrorType.Validation);
+        }
 
         Id = Guid.NewGuid();
         Name = name;
@@ -38,21 +46,52 @@ public class Product : BaseEntity<Guid>
     public void UpdateInformation(
         string name,
         decimal price,
-        int stock,
         Guid categoryId)
     {
-        ValidateInformation(name, price, stock, categoryId);
+        ValidateInformation(name, price, categoryId);
 
         Name = name;
         Price = price;
-        Stock = stock;
         CategoryId = categoryId;
+    }
+
+    public void IncreaseStock(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            BusinessException.Throw(
+                611201550,
+                "Quantity must be greater than zero.",
+                BusinessErrorType.Validation);
+        }
+
+        Stock = checked(Stock + quantity);
+    }
+
+    public void DecreaseStock(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            BusinessException.Throw(
+                611201552,
+                "Quantity must be greater than zero.",
+                BusinessErrorType.Validation);
+        }
+
+        if (Stock < quantity)
+        {
+            BusinessException.Throw(
+                611201555,
+                "Insufficient product stock.",
+                BusinessErrorType.Validation);
+        }
+
+        Stock -= quantity;
     }
 
     private static void ValidateInformation(
         string name,
         decimal price,
-        int stock,
         Guid categoryId)
     {
         if (string.IsNullOrWhiteSpace(name)
@@ -70,14 +109,6 @@ public class Product : BaseEntity<Guid>
             BusinessException.Throw(
                 611241208,
                 "Product price must be greater than zero.",
-                BusinessErrorType.Validation);
-        }
-
-        if (stock < 0)
-        {
-            BusinessException.Throw(
-                611241210,
-                "Product stock cannot be negative.",
                 BusinessErrorType.Validation);
         }
 

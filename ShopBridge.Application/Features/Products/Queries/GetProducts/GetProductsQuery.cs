@@ -10,8 +10,23 @@ public class GetProductsQuery
     : IRequest<ApiResponse<PaginationResponse<ProductDto>>>
 {
     public PaginationRequest Pagination { get; }
-    public GetProductsQuery(int PageSize, int PageNumber)
+    public Guid? CategoryId { get; }
+    public decimal? MinPrice { get; }
+    public decimal? MaxPrice { get; }
+    public string? SearchTerm { get; }
+
+    public GetProductsQuery(
+        int pageNumber,
+        int pageSize,
+        Guid? categoryId = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        string? searchTerm = null)
     {
-        Pagination = new PaginationRequest(PageSize, PageNumber);
+        Pagination = new PaginationRequest(pageSize, pageNumber);
+        CategoryId = categoryId;
+        MinPrice = minPrice;
+        MaxPrice = maxPrice;
+        SearchTerm = searchTerm;
     }
 }

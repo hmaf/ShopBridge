@@ -89,7 +89,6 @@ public class ProductTests
         var act = () => product.UpdateInformation(
             name,
             1000,
-            2,
             categoryId);
 
         // Assert
@@ -113,7 +112,6 @@ public class ProductTests
         var act = () => product.UpdateInformation(
             "",
             2000,
-            5,
             newCategoryId);
 
         // Assert
@@ -121,7 +119,6 @@ public class ProductTests
 
         product.Name.Should().Be("Laptop");
         product.Price.Should().Be(1000);
-        product.Stock.Should().Be(2);
         product.CategoryId.Should().Be(originalCategoryId);
     }
 
@@ -142,13 +139,11 @@ public class ProductTests
         product.UpdateInformation(
             "Gaming Laptop",
             2000,
-            5,
             newCategoryId);
 
         // Assert
         product.Name.Should().Be("Gaming Laptop");
         product.Price.Should().Be(2000);
-        product.Stock.Should().Be(5);
         product.CategoryId.Should().Be(newCategoryId);
     }
 
@@ -168,7 +163,6 @@ public class ProductTests
         var act = () => product.UpdateInformation(
             "Gaming Laptop",
             2000,
-            5,
             Guid.Empty);
 
         // Assert

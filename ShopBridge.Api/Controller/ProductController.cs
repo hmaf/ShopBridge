@@ -22,14 +22,26 @@ public class ProductController : BaseController
 
     [HttpGet]
     public async Task<ApiResponse<PaginationResponse<ProductDto>>> GetAll(
-        int PageNumber = 1,
-        int PageSize = 10,
+        int pageNumber = 1,
+        int pageSize = 10,
+        Guid? categoryId = null,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
+        string? searchTerm = null,
         CancellationToken cancellationToken = default)
-        => await _sender.Send(new GetProductsQuery(PageSize, PageNumber), cancellationToken);
+        => await _sender.Send(
+            new GetProductsQuery(
+                pageNumber,
+                pageSize,
+                categoryId,
+                minPrice,
+                maxPrice,
+                searchTerm),
+            cancellationToken);
 
     [HttpGet("{id:guid}")]
     public async Task<ApiResponse<ProductDto?>> GetById(
-        Guid id, 
+        Guid id,
         CancellationToken cancellationToken)
         => await _sender.Send(
                new GetProductByIdQuery(id),
@@ -37,7 +49,7 @@ public class ProductController : BaseController
 
     [HttpPost]
     public async Task<ApiResponse<Guid>> Create(
-        CreateProductCommand command, 
+        CreateProductCommand command,
         CancellationToken cancellationToken)
         => await _sender.Send(command, cancellationToken);
 

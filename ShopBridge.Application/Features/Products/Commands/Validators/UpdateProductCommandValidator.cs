@@ -19,8 +19,5 @@ public class UpdateProductCommandValidator
 
         RuleFor(o => o.price)
             .GreaterThan(0);
-
-        RuleFor(o => o.stock)
-            .GreaterThanOrEqualTo(0);
     }
 }

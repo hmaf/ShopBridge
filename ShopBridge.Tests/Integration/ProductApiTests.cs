@@ -1,14 +1,15 @@
 ﻿
-using System.Net;
-using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShopBridge.Application.Common.Mapping;
+using ShopBridge.Application.Common.Pagination;
 using ShopBridge.Application.Features.Products.DTOs;
 using ShopBridge.Domain.Entities;
 using ShopBridge.Infra.Persistence;
 using ShopBridge.Tests.Integration.Infrastructure;
+using System.Net;
+using System.Net.Http.Json;
 using Xunit;
 
 namespace ShopBridge.Tests.Integration;
@@ -35,7 +36,7 @@ public class ProductApiTests
             response.Content.Headers.ContentType?.MediaType);
 
         var result = await response.Content
-            .ReadFromJsonAsync<ApiResponse<List<ProductDto>>>();
+            .ReadFromJsonAsync<ApiResponse<PaginationResponse<ProductDto>>>();
 
         Assert.NotNull(result);
         Assert.True(result.Success);
@@ -177,7 +178,6 @@ public class ProductApiTests
             {
                 name = "New Laptop",
                 price = 1500,
-                stock = 10,
                 categoryId = newCategoryId
             };
 
@@ -198,7 +198,7 @@ public class ProductApiTests
             updatedProduct.Should().NotBeNull();
             updatedProduct!.Name.Should().Be("New Laptop");
             updatedProduct.Price.Should().Be(1500);
-            updatedProduct.Stock.Should().Be(10);
+            updatedProduct.Stock.Should().Be(5);
             updatedProduct.CategoryId.Should().Be(newCategoryId);
         }
         finally
@@ -209,13 +209,11 @@ public class ProductApiTests
     }
 
     [Theory]
-    [InlineData("", 1500, 10)]
-    [InlineData("Valid Laptop", 0, 10)]
-    [InlineData("Valid Laptop", 1500, -1)]
+    [InlineData("", 1500)]
+    [InlineData("Valid Laptop", 0)]
     public async Task UpdateProduct_Should_Return_BadRequest_For_Invalid_Input(
         string name,
-        decimal price,
-        int stock)
+        decimal price)
     {
         var (product, _) = await CreateProductAsync(
             "Old Laptop", 1000, 5);
@@ -226,7 +224,6 @@ public class ProductApiTests
             {
                 name,
                 price,
-                stock,
                 categoryId = product.CategoryId
             };
 
@@ -289,12 +286,12 @@ public class ProductApiTests
             var response = await _client.GetAsync("/api/Product");
 
             var result = await response.Content
-                .ReadFromJsonAsync<ApiResponse<List<ProductDto>>>();
+                .ReadFromJsonAsync<ApiResponse<PaginationResponse<ProductDto>>>();
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             result.Should().NotBeNull();
             result!.Success.Should().BeTrue();
-            result.Data.Should().NotContain(p => p.Id == product.Id);
+            result.Data.Items.Should().NotContain(p => p.Id == product.Id);
         }
         finally
         {

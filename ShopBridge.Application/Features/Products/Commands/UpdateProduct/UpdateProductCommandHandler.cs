@@ -44,7 +44,6 @@ public class UpdateProductCommandHandler(
         product.UpdateInformation(
             request.name,
             request.price,
-            request.stock,
             request.categoryId);
 
         await uow.SaveChangesAsync(cancellationToken);
