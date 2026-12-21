@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ShopBridge.Domain.Entities.Commons;
+using ShopBridge.Infra.Identity;
 
 namespace ShopBridge.Infra.Persistence.Configurations;
 
@@ -9,7 +10,8 @@ public static class BaseEntityConfiguration
     {
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            if (!IsBaseEntity(entityType.ClrType))
+            if (!IsBaseEntity(entityType.ClrType) &&
+                entityType.ClrType != typeof(ApplicationUser))
                 continue;
 
             var builder = modelBuilder.Entity(entityType.ClrType);

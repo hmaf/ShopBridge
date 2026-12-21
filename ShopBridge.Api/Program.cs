@@ -56,8 +56,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseHttpsRedirection();
+
 app.UseMiddleware<LogMetadataMiddleware>(); 
-app.UseMiddleware<RequestLoggingMiddleware>(); 
+app.UseMiddleware<RequestLoggingMiddleware>();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 app.Run();
 

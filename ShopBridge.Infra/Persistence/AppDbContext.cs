@@ -1,13 +1,17 @@
 ﻿
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ShopBridge.Domain.Entities;
 using ShopBridge.Domain.Entities.Commons;
+using ShopBridge.Infra.Identity;
 using ShopBridge.Infra.Persistence.Configurations;
 using System.Linq.Expressions;
 
 namespace ShopBridge.Infra.Persistence;
 
-public class AppDbContext : DbContext
+public class AppDbContext 
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
@@ -84,7 +88,8 @@ public class AppDbContext : DbContext
     {
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
-            if (IsBaseEntity(entityType.ClrType))
+            if (IsBaseEntity(entityType.ClrType) ||
+                entityType.ClrType == typeof(ApplicationUser))
             {
                 ApplySoftDeleteFilter(
                     modelBuilder,
