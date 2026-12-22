@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ShopBridge.Application.Abstractions.Identity;
 using ShopBridge.Application.Abstractions.Logging;
 using ShopBridge.Application.Abstractions.Persistence;
 using ShopBridge.Application.Abstractions.Repositories;
@@ -48,10 +49,12 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddScoped<ILogService, LogService>();
+        services.AddScoped<IIdentityService, IdentityService>();
 
         IdentityConfiguration.AddIdentityConfiguration(services);
 
         JwtConfiguration.AddJwtConfiguration(services, configuration);
+
 
         return services;
     }

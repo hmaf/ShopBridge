@@ -22,7 +22,7 @@ public sealed class GlobalExceptionHandler(
             return false;
         }
 
-        var (statusCode, message) = Map(exception);
+        var (statusCode, message, resultCode) = Map(exception);
 
         try
         {
@@ -55,20 +55,25 @@ public sealed class GlobalExceptionHandler(
         httpContext.Response.StatusCode = statusCode;
 
         await httpContext.Response.WriteAsJsonAsync(
-            ApiResponse<object>.FailureResponse(message),
+            ApiResponse<object>.FailureResponse(
+                message,
+                resultCode),
             cancellationToken);
 
         return true;
     }
 
-    private static (int StatusCode, string Message) Map(
-        Exception exception)
+    private static (
+        int StatusCode,
+        string Message,
+        int ResultCode) Map(Exception exception)
     {
         if (TryGetUniqueViolation(exception, out _))
         {
             return (
                 StatusCodes.Status409Conflict,
-                "A record with the same unique value already exists.");
+                "A record with the same unique value already exists.",
+                StatusCodes.Status409Conflict);
         }
 
         return exception switch
@@ -87,7 +92,8 @@ public sealed class GlobalExceptionHandler(
 
                     _ => StatusCodes.Status400BadRequest
                 },
-                businessException.Message),
+                businessException.Message,
+                businessException.ErrorCode),
 
             ValidationException validationException => (
                 StatusCodes.Status400BadRequest,
@@ -95,15 +101,18 @@ public sealed class GlobalExceptionHandler(
                     " ",
                     validationException.Errors
                         .Select(x => x.ErrorMessage)
-                        .Distinct())),
+                        .Distinct()),
+                StatusCodes.Status400BadRequest),
 
             KeyNotFoundException => (
                 StatusCodes.Status404NotFound,
-                exception.Message),
+                exception.Message,
+                StatusCodes.Status404NotFound),
 
             _ => (
                 StatusCodes.Status500InternalServerError,
-                "An unexpected error occurred.")
+                "An unexpected error occurred.",
+                StatusCodes.Status500InternalServerError)
         };
     }
 

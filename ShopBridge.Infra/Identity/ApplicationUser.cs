@@ -22,13 +22,13 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditableEntity
         CreatedBy = userId;
     }
 
-    public void SetDeleted(DateTime date, Guid? userId)
+    public void SetUpdated(DateTime date, Guid? userId)
     {
         UDate = date;
         UpdatedBy = userId;
     }
 
-    public void SetUpdated(DateTime date, Guid? userId)
+    public void SetDeleted(DateTime date, Guid? userId)
     {
         DDate = date;
         DeletedBy = userId;

@@ -1,0 +1,14 @@
+﻿using ShopBridge.Application.Features.Authentication.Commands.Register;
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace ShopBridge.Application.Abstractions.Identity
+{
+    public interface IIdentityService
+    {
+        Task<Guid> RegisterAsync(
+            RegisterCommand request,
+            CancellationToken cancellationToken);
+    }
+}

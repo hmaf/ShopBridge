@@ -6,21 +6,25 @@ public class ApiResponse<T>
     public bool Success { get; init; }
     public string Message { get; init; } = string.Empty;
     public T? Data { get; init; }
+    public int ResultCode { get; set; }
 
     public static ApiResponse<T> SuccessResponse(
-        T? data,
-        string message = "Operation completed successfully.")
+        T? data, string message = "Operation completed successfully.")
         => new()
         {
             Success = true,
             Message = message,
-            Data = data
+            Data = data,
+            ResultCode = 200
         };
 
-    public static ApiResponse<T> FailureResponse(string message)
+    public static ApiResponse<T> FailureResponse(
+        string message,
+        int resultCode)
         => new()
         {
             Success = false,
-            Message = message
+            Message = message,
+            ResultCode = resultCode
         };
 }
