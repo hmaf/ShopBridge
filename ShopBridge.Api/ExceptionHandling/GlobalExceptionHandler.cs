@@ -90,6 +90,9 @@ public sealed class GlobalExceptionHandler(
                     BusinessErrorType.Validation =>
                         StatusCodes.Status400BadRequest,
 
+                    BusinessErrorType.Unauthorized =>
+                        StatusCodes.Status401Unauthorized,
+
                     _ => StatusCodes.Status400BadRequest
                 },
                 businessException.Message,

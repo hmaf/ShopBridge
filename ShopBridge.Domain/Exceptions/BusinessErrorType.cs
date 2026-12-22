@@ -6,5 +6,6 @@ public enum BusinessErrorType
     General,
     NotFound,
     Conflict,
-    Validation
+    Validation,
+    Unauthorized
 }

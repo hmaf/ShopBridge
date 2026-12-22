@@ -6,7 +6,7 @@ public class ApiResponse<T>
     public bool Success { get; init; }
     public string Message { get; init; } = string.Empty;
     public T? Data { get; init; }
-    public int ResultCode { get; set; }
+    public int ResultCode { get; init; }
 
     public static ApiResponse<T> SuccessResponse(
         T? data, string message = "Operation completed successfully.")
