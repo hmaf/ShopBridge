@@ -12,7 +12,7 @@ namespace ShopBridge.Application.Abstractions.Identity
             RegisterCommand request,
             CancellationToken cancellationToken);
 
-        Task<LoginResponse?> LoginAsync(
+        Task<LoginResponse> LoginAsync(
             LoginCommand request, 
             CancellationToken cancellationToken);
     }

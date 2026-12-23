@@ -1,5 +1,7 @@
 ﻿using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShopBridge.Application.Common.Constants;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Application.Common.Pagination;
 using ShopBridge.Application.Features.Products.Commands.CreateProduct;
@@ -10,6 +12,7 @@ using ShopBridge.Application.Features.Products.Commands.UpdateProduct;
 using ShopBridge.Application.Features.Products.DTOs;
 using ShopBridge.Application.Features.Products.Queries.GetProductById;
 using ShopBridge.Application.Features.Products.Queries.GetProducts;
+using System.Data;
 using System.Diagnostics;
 
 namespace ShopBridge.Api.Controller;
@@ -49,12 +52,14 @@ public class ProductController : BaseController
                new GetProductByIdQuery(id),
                cancellationToken);
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPost]
     public async Task<ApiResponse<Guid>> Create(
         CreateProductCommand command,
         CancellationToken cancellationToken)
         => await _sender.Send(command, cancellationToken);
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPut("{id:guid}")]
     public async Task<ApiResponse<Guid>> Update(
         Guid id,
@@ -64,6 +69,7 @@ public class ProductController : BaseController
                command with { id = id },
                cancellationToken);
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpDelete("{id:guid}")]
     public async Task<ApiResponse<bool>> Delete(
         Guid id,
@@ -72,6 +78,7 @@ public class ProductController : BaseController
                new DeleteProductCommand(id),
                cancellationToken);
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPatch("{id:guid}/increase-stock")]
     public async Task<ApiResponse<bool>> IncreaseStock(
         Guid id,
@@ -81,6 +88,7 @@ public class ProductController : BaseController
             new IncreaseStockCommand(id, quantity),
             cancellationToken);
 
+    [Authorize(Roles = RoleNames.Admin)]
     [HttpPatch("{id:guid}/decrease-stock")]
     public async Task<ApiResponse<bool>> DecreaseStock(
         Guid id,

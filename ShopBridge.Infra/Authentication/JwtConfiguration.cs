@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
 
 namespace ShopBridge.Infra.Authentication;
@@ -18,6 +19,24 @@ public static class JwtConfiguration
             ?? throw new InvalidOperationException(
                 "JWT configuration is missing.");
 
+        if (string.IsNullOrWhiteSpace(jwtOptions.Issuer))
+        {
+            throw new InvalidOperationException(
+                "JWT Issuer is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(jwtOptions.Audience))
+        {
+            throw new InvalidOperationException(
+                "JWT Audience is required.");
+        }
+
+        if (jwtOptions.ExpirationInMinutes <= 0)
+        {
+            throw new InvalidOperationException(
+                "JWT ExpirationInMinutes must be greater than zero.");
+        }
+
         if (string.IsNullOrWhiteSpace(jwtOptions.SecretKey) ||
             Encoding.UTF8.GetByteCount(jwtOptions.SecretKey) < 32)
         {
@@ -31,8 +50,7 @@ public static class JwtConfiguration
         var signingKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtOptions.SecretKey));
 
-        services
-            .AddAuthentication(options =>
+        services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme =
                     JwtBearerDefaults.AuthenticationScheme;
@@ -55,8 +73,11 @@ public static class JwtConfiguration
                         IssuerSigningKey = signingKey,
 
                         ValidateLifetime = true,
-                        ClockSkew = TimeSpan.FromMinutes(1)
+                        ClockSkew = TimeSpan.FromMinutes(1),
+                        RoleClaimType = ClaimTypes.Role
                     };
             });
+
+        services.AddAuthorization();
     }
 }

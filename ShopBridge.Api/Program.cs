@@ -3,6 +3,7 @@ using ShopBridge.Api.ExceptionHandling;
 using ShopBridge.Api.Middleware;
 using ShopBridge.Application;
 using ShopBridge.Infra;
+using ShopBridge.Infra.Identity;
 using ShopBridge.Infra.Logging.Configuration;
 using ShopBridge.Infra.Logging.Metadata;
 
@@ -30,6 +31,10 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 var app = builder.Build();
+
+await IdentityConfiguration.SeedRolesAsync(
+    app.Services,
+    app.Configuration);
 
 using (var scope = app.Services.CreateScope())
 {

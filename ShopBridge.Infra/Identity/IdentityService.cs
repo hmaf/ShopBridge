@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ShopBridge.Application.Abstractions.Identity;
+using ShopBridge.Application.Common.Constants;
 using ShopBridge.Application.Features.Authentication.Commands.Login;
 using ShopBridge.Application.Features.Authentication.Commands.Register;
 using ShopBridge.Domain.Exceptions;
@@ -39,12 +40,17 @@ public class IdentityService(
             jwtOptions.Value.ExpirationInMinutes);
 
         var claims = new List<Claim>
-    {
-        new(ClaimTypes.NameIdentifier, user!.Id.ToString()),
-        new(ClaimTypes.Email, user.Email!),
-        new(ClaimTypes.Name, user.UserName!),
-        new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-    };
+        {
+            new(ClaimTypes.NameIdentifier, user!.Id.ToString()),
+            new(ClaimTypes.Email, user.Email!),
+            new(ClaimTypes.Name, user.UserName!),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+
+        var roles = await userManager.GetRolesAsync(user!);
+
+        claims.AddRange(
+            roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtOptions.Value.SecretKey));
@@ -73,7 +79,7 @@ public class IdentityService(
     }
 
     public async Task<Guid> RegisterAsync(
-        RegisterCommand request, 
+        RegisterCommand request,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -103,6 +109,18 @@ public class IdentityService(
                 612221451,
                 string.Join(" ", errors.Select(x => x.Description)),
                 BusinessErrorType.Validation);
+        }
+
+        var roleResult = await userManager.AddToRoleAsync(
+            user,
+            RoleNames.Customer);
+
+        if (!roleResult.Succeeded)
+        {
+            await userManager.DeleteAsync(user);
+
+            throw new InvalidOperationException(
+                "Failed to assign Customer role to the new user.");
         }
 
         return user.Id;
