@@ -1,22 +1,49 @@
 ﻿
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using ShopBridge.Application.Common.Constants;
+using ShopBridge.Infra.Authentication;
 using ShopBridge.Infra.Persistence;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Encodings.Web;
 
 namespace ShopBridge.Tests.Integration.Infrastructure;
 
-public sealed class CustomWebApplicationFactory
+public class CustomWebApplicationFactory
     : WebApplicationFactory<global::Program>
 {
     private readonly string _defaultConnection;
     private readonly string _logsConnection;
+    private readonly bool _useTestAuthentication;
+
+    private const string TestJwtIssuer = "ShopBridge.Tests";
+    private const string TestJwtAudience = "ShopBridge.Tests";
+
+    private const string TestJwtSecretKey =
+        "ShopBridge-Integration-Test-Secret-Key-2026";
+
+    private const string TestAuthenticationScheme = "Test";
 
     public CustomWebApplicationFactory()
+        : this(useTestAuthentication: true)
     {
+    }
+
+    protected CustomWebApplicationFactory(bool useTestAuthentication)
+    {
+        _useTestAuthentication = useTestAuthentication;
+
         var configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile(
@@ -58,20 +85,78 @@ public sealed class CustomWebApplicationFactory
                         _defaultConnection,
 
                     ["ConnectionStrings:LogsConnection"] =
-                        _logsConnection
+                        _logsConnection,
+
+                    ["Jwt:Issuer"] = TestJwtIssuer,
+                    ["Jwt:Audience"] = TestJwtAudience,
+                    ["Jwt:SecretKey"] = TestJwtSecretKey,
+                    ["Jwt:ExpirationInMinutes"] = "60"
                 });
         });
 
-        var host = base.CreateHost(builder);
+        builder.ConfigureWebHost(webHost =>
+        {
+            webHost.ConfigureTestServices(services =>
+            {
+                services.PostConfigure<JwtOptions>(options =>
+                {
+                    options.Issuer = TestJwtIssuer;
+                    options.Audience = TestJwtAudience;
+                    options.SecretKey = TestJwtSecretKey;
+                    options.ExpirationInMinutes = 60;
+                });
 
-        using var scope = host.Services.CreateScope();
+                services.PostConfigure<JwtBearerOptions>(
+                    JwtBearerDefaults.AuthenticationScheme,
+                    options =>
+                    {
+                        options.TokenValidationParameters.IssuerSigningKey =
+                            new SymmetricSecurityKey(
+                                Encoding.UTF8.GetBytes(TestJwtSecretKey));
 
-        var dbContext = scope.ServiceProvider
-            .GetRequiredService<AppDbContext>();
+                        options.TokenValidationParameters.ValidIssuer =
+                            TestJwtIssuer;
 
-        dbContext.Database.Migrate();
+                        options.TokenValidationParameters.ValidAudience =
+                            TestJwtAudience;
+                    });
 
-        return host;
+                if (_useTestAuthentication)
+                {
+                    services
+                        .AddAuthentication(options =>
+                        {
+                            options.DefaultScheme =
+                                TestAuthenticationScheme;
+
+                            options.DefaultAuthenticateScheme =
+                                TestAuthenticationScheme;
+
+                            options.DefaultChallengeScheme =
+                                TestAuthenticationScheme;
+
+                            options.DefaultForbidScheme =
+                                TestAuthenticationScheme;
+                        })
+                        .AddScheme<
+                            AuthenticationSchemeOptions,
+                            TestAuthenticationHandler>(
+                            TestAuthenticationScheme,
+                            _ => { });
+                }
+            });
+        });
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(_defaultConnection)
+            .Options;
+
+        using (var dbContext = new AppDbContext(options))
+        {
+            dbContext.Database.Migrate();
+        }
+
+        return base.CreateHost(builder);
     }
 
     private static void ValidateDatabase(
@@ -90,6 +175,54 @@ public sealed class CustomWebApplicationFactory
             throw new InvalidOperationException(
                 $"Integration tests must use '{expectedDatabase}' " +
                 $"for {connectionName}.");
+        }
+    }
+
+    private sealed class TestAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        Microsoft.Extensions.Logging.ILoggerFactory logger,
+        UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(
+            options,
+            logger,
+            encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var claims = new[]
+            {
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    "integration-test-admin"),
+
+                new Claim(
+                    ClaimTypes.Name,
+                    "integration-test-admin"),
+
+                new Claim(
+                    ClaimTypes.Role,
+                    RoleNames.Admin)
+            };
+
+            var identity = new ClaimsIdentity(claims, Scheme.Name);
+
+            var principal = new ClaimsPrincipal(identity);
+
+            var ticket = new AuthenticationTicket(
+                principal,
+                Scheme.Name);
+
+            return Task.FromResult(
+                AuthenticateResult.Success(ticket));
+        }
+    }
+
+    public sealed class AuthorizationWebApplicationFactory
+        : CustomWebApplicationFactory
+    {
+        public AuthorizationWebApplicationFactory()
+            : base(useTestAuthentication: false)
+        {
         }
     }
 }
