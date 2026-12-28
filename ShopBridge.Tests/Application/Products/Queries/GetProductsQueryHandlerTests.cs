@@ -44,6 +44,10 @@ public class GetProductsQueryHandlerTests
             CancellationToken.None);
 
         // Assert
+        var data = result.Data
+            ?? throw new InvalidOperationException(
+                "Handler response data should not be null.");
+
         result.Data.TotalCount.Should().Be(2);
 
         repositoryMock.Verify(

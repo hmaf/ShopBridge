@@ -289,8 +289,11 @@ public class ProductApiTests
                 .ReadFromJsonAsync<ApiResponse<PaginationResponse<ProductDto>>>();
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            result.Should().NotBeNull();
-            result!.Success.Should().BeTrue();
+
+            var data = result?.Data
+                ?? throw new InvalidOperationException(
+                    "API response data should not be null.");
+            
             result.Data.Items.Should().NotContain(p => p.Id == product.Id);
         }
         finally

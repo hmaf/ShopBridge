@@ -11,7 +11,4 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
     public ProductRepository(AppDbContext context) : base(context)
     {
     }
-
-    public async Task<IReadOnlyList<Product>> GetAll(CancellationToken cancellationToken = default)
-        => await _dbSet.AsNoTracking().ToListAsync(cancellationToken);
 }
