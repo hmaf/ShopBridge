@@ -31,7 +31,8 @@ jobs:
     env:
       ConnectionStrings__DefaultConnection: "Host=localhost;Port=5433;Database=shopbridge_test_db;Username=shopbridge_user;Password=${{ secrets.POSTGRES_PASSWORD }}"
       ConnectionStrings__LogsConnection: "Host=localhost;Port=5433;Database=shopbridge_test_logs_db;Username=shopbridge_user;Password=${{ secrets.POSTGRES_PASSWORD }}"
-
+      Jwt__SecretKey: "ci-only-dummy-jwt-key-not-for-production-use"
+      
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
