@@ -76,26 +76,28 @@ public class CustomWebApplicationFactory
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((_, configuration) =>
-        {
-            configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:DefaultConnection"] =
-                        _defaultConnection,
-
-                    ["ConnectionStrings:LogsConnection"] =
-                        _logsConnection,
-
-                    ["Jwt:Issuer"] = TestJwtIssuer,
-                    ["Jwt:Audience"] = TestJwtAudience,
-                    ["Jwt:SecretKey"] = TestJwtSecretKey,
-                    ["Jwt:ExpirationInMinutes"] = "60"
-                });
-        });
-
         builder.ConfigureWebHost(webHost =>
         {
+            // Test configuration must be applied before Program.cs
+            // builds the application services.
+            webHost.ConfigureAppConfiguration((_, configuration) =>
+            {
+                configuration.AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:DefaultConnection"] =
+                            _defaultConnection,
+
+                        ["ConnectionStrings:LogsConnection"] =
+                            _logsConnection,
+
+                        ["Jwt:Issuer"] = TestJwtIssuer,
+                        ["Jwt:Audience"] = TestJwtAudience,
+                        ["Jwt:SecretKey"] = TestJwtSecretKey,
+                        ["Jwt:ExpirationInMinutes"] = "60"
+                    });
+            });
+
             webHost.ConfigureTestServices(services =>
             {
                 services.PostConfigure<JwtOptions>(options =>
@@ -158,7 +160,6 @@ public class CustomWebApplicationFactory
 
         return base.CreateHost(builder);
     }
-
     private static void ValidateDatabase(
         string connectionString,
         string connectionName,
