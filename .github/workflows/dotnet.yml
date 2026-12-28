@@ -39,7 +39,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Restore dependencies
         run: dotnet restore ShopBridge.sln
@@ -48,7 +48,7 @@ jobs:
         run: dotnet build ShopBridge.sln --no-restore
 
       - name: Install EF Core Tool
-        run: dotnet tool install --global dotnet-ef --version 8.0.32
+        run: dotnet tool install --global dotnet-ef --version 10.0.16
 
       - name: Create Logging Database
         env:
