@@ -15,5 +15,13 @@ namespace ShopBridge.Application.Abstractions.Identity
         Task<LoginResponse> LoginAsync(
             LoginCommand request, 
             CancellationToken cancellationToken);
+
+        Task<LoginResponse> RefreshAsync(
+            string refreshToken,
+            CancellationToken cancellationToken);
+
+        Task RevokeRefreshTokenAsync(
+            string refreshToken,
+            CancellationToken cancellationToken);
     }
 }
