@@ -6,6 +6,7 @@ using ShopBridge.Application.Abstractions.Repositories;
 using ShopBridge.Application.Features.Products.Commands.DecreaseStock;
 using ShopBridge.Domain.Entities;
 using ShopBridge.Domain.Exceptions;
+using System.Linq.Expressions;
 
 namespace ShopBridge.Tests.Application.Products.Commands;
 
@@ -21,20 +22,29 @@ public class DecreaseStockCommandHandlerTests
             10,
             Guid.NewGuid());
 
-        var repoMock = new Mock<IGenericRepository<Product>>();
+        var quantity = 4;
 
-        repoMock.Setup(x => x.GetById(
+        var repoMock = new Mock<IProductRepository>();
+
+        repoMock
+            .Setup(x => x.GetById(
                 product.Id,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
-        var uowMock = new Mock<IUnitOfWork>();
+        repoMock
+            .Setup(x => x.DecreaseStockAsync(
+                product.Id,
+                quantity,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
 
         var handler = new DecreaseStockCommandHandler(
-            repoMock.Object,
-            uowMock.Object);
+            repoMock.Object);
 
-        var command = new DecreaseStockCommand(product.Id, 4);
+        var command = new DecreaseStockCommand(
+            product.Id,
+            quantity);
 
         // Act
         var result = await handler.Handle(
@@ -42,11 +52,19 @@ public class DecreaseStockCommandHandlerTests
             CancellationToken.None);
 
         // Assert
-        product.Stock.Should().Be(6);
         result.Data.Should().BeTrue();
 
-        uowMock.Verify(
-            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
+        repoMock.Verify(
+            x => x.GetById(
+                product.Id,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        repoMock.Verify(
+            x => x.DecreaseStockAsync(
+                product.Id,
+                quantity,
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -60,18 +78,15 @@ public class DecreaseStockCommandHandlerTests
             5,
             Guid.NewGuid());
 
-        var repoMock = new Mock<IGenericRepository<Product>>();
+        var repoMock = new Mock<IProductRepository>();
 
         repoMock.Setup(x => x.GetById(
                 product.Id,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
-        var uowMock = new Mock<IUnitOfWork>();
-
         var handler = new DecreaseStockCommandHandler(
-            repoMock.Object,
-            uowMock.Object);
+            repoMock.Object);
 
         var command = new DecreaseStockCommand(product.Id, 10);
 
@@ -84,9 +99,5 @@ public class DecreaseStockCommandHandlerTests
         await act.Should().ThrowAsync<BusinessException>();
 
         product.Stock.Should().Be(5);
-
-        uowMock.Verify(
-            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 }

@@ -1,5 +1,7 @@
 ﻿using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ShopBridge.Application.Common.Constants;
 using ShopBridge.Application.Common.Mapping;
 using ShopBridge.Application.Features.Categories.Commands.CreateCategory;
 using ShopBridge.Application.Features.Categories.Commands.DeleteCategory;
@@ -7,6 +9,7 @@ using ShopBridge.Application.Features.Categories.Commands.UpdateCategory;
 using ShopBridge.Application.Features.Categories.DTOs;
 using ShopBridge.Application.Features.Categories.Queries.GetCategories;
 using ShopBridge.Application.Features.Categories.Queries.GetCategoryById;
+using System.Data;
 
 namespace ShopBridge.Api.Controller;
 
@@ -34,6 +37,7 @@ public class CategoryController : BaseController
             cancellationToken);
 
     [HttpPost]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<ApiResponse<Guid>> Create(
         CreateCategoryCommand command,
         CancellationToken cancellationToken)
@@ -42,6 +46,7 @@ public class CategoryController : BaseController
             cancellationToken);
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<ApiResponse<Guid>> Update(
         Guid id,
         [FromBody] UpdateCategoryCommand command,
@@ -51,6 +56,7 @@ public class CategoryController : BaseController
             cancellationToken);
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<ApiResponse<bool>> Delete(
         Guid id,
         CancellationToken cancellationToken)

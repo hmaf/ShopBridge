@@ -9,8 +9,7 @@ using ShopBridge.Domain.Exceptions;
 namespace ShopBridge.Application.Features.Products.Commands.IncreaseStock;
 
 public class IncreaseStockCommandHandler(
-    IGenericRepository<Product> repo,
-    IUnitOfWork uow)
+    IProductRepository repo)
     : IRequestHandler<IncreaseStockCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(
@@ -29,9 +28,10 @@ public class IncreaseStockCommandHandler(
                 BusinessErrorType.NotFound);
         }
 
-        product!.IncreaseStock(request.quantity);
-
-        await uow.SaveChangesAsync(cancellationToken);
+        await repo.IncreaseStockAsync(
+            request.productId,
+            request.quantity,
+            cancellationToken);        
 
         return ApiResponse<bool>.SuccessResponse(true);
     }

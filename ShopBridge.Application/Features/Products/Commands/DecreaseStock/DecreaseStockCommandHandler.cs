@@ -9,8 +9,7 @@ using ShopBridge.Domain.Exceptions;
 namespace ShopBridge.Application.Features.Products.Commands.DecreaseStock;
 
 public class DecreaseStockCommandHandler(
-    IGenericRepository<Product> repo,
-    IUnitOfWork uow)
+    IProductRepository repo)
     : IRequestHandler<DecreaseStockCommand, ApiResponse<bool>>
 {
     public async Task<ApiResponse<bool>> Handle(
@@ -29,9 +28,18 @@ public class DecreaseStockCommandHandler(
                 BusinessErrorType.NotFound);
         }
 
-        product!.DecreaseStock(request.quantity);
+        var affectedRows = await repo.DecreaseStockAsync(
+            request.productId,
+            request.quantity,
+            cancellationToken);
 
-        await uow.SaveChangesAsync(cancellationToken);
+        if (affectedRows == 0)
+        {
+            BusinessException.Throw(
+                612301558,
+                "Insufficient product stock.",
+                BusinessErrorType.Validation);
+        }
 
         return ApiResponse<bool>.SuccessResponse(true);
     }

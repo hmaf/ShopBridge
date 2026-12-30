@@ -19,20 +19,25 @@ public class IncreaseStockCommandHandlerTests
             10,
             Guid.NewGuid());
 
-        var repoMock = new Mock<IGenericRepository<Product>>();
+        var quantity = 5;
+
+        var repoMock = new Mock<IProductRepository>();
 
         repoMock.Setup(x => x.GetById(
                 product.Id,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
-        var uowMock = new Mock<IUnitOfWork>();
+        repoMock
+            .Setup(o => o.IncreaseStockAsync(
+                product.Id,
+                quantity,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
 
-        var handler = new IncreaseStockCommandHandler(
-            repoMock.Object,
-            uowMock.Object);
+        var handler = new IncreaseStockCommandHandler(repoMock.Object);
 
-        var command = new IncreaseStockCommand(product.Id, 5);
+        var command = new IncreaseStockCommand(product.Id, quantity);
 
         // Act
         var result = await handler.Handle(
@@ -40,11 +45,15 @@ public class IncreaseStockCommandHandlerTests
             CancellationToken.None);
 
         // Assert
-        product.Stock.Should().Be(15);
         result.Data.Should().BeTrue();
 
-        uowMock.Verify(
-            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Once);
+        repoMock.Verify(o=>o.GetById(
+            product.Id,
+            It.IsAny<CancellationToken>()), Times.Once);
+
+        repoMock.Verify(o => o.IncreaseStockAsync(
+            product.Id,
+            quantity,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 }
